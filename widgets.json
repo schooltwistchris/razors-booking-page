@@ -1,0 +1,16 @@
+{
+  "_comment": "Square Advanced Widget ids, one per barber (Dashboard → Appointments → Online booking → Advanced widget). Keyed by team member id. Each widget: that barber only, the 10 seeded services only.",
+  "location_id": "4VX35YEPXQF9Y",
+  "main_booking_url": "https://book.squareup.com/appointments/9ef6f597-df18-4653-ba8a-0cbd2902e463/location/4VX35YEPXQF9Y",
+  "widgets": {
+    "TMxY9NdLFh_TRkvg": "359fnpmdhmhyky",
+    "oGeXsvUfQoCHHdOgJ_Q7": "e9wnuc130qvp36",
+    "TMMES41v-Nik7-Z_": "25ctfapy3su9yh",
+    "TMHhmfoOsAXm0dn_": "jws8lsb86vyd8f",
+    "TMy2uKqdfFj9YxFe": "0o48ubyhebdmze",
+    "TM7UwW12beTwwwGq": "hxl46lewmiwx5d",
+    "TMz4ZoXF6h2u1kWF": "yqjmvtmtsn7kxy",
+    "TMMYyFxw3uELik04": "agaye55z2ih6og",
+    "TMO0HuuLf7IRx23y": "eay5kk7j8sjol4"
+  }
+}
