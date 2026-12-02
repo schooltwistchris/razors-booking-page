@@ -9,9 +9,11 @@
 //
 // Flow on the page: services → barbers for that service (photo, own length,
 // price) → Square, with that barber and service already chosen. "Any available
-// barber" opens the service's hidden twin item inside the any-barber widget,
-// so Square goes Book → times with no option or staff question; if a service
-// has no twin it falls back to Square's own service page.
+// barber" goes to the Cloudflare Worker in worker/any-available.js, which sends
+// the customer to whichever barber is free soonest, at that barber's own
+// length. Without a worker configured it opens the service's hidden twin item
+// inside the any-barber widget (longest length, Square assigns); without a twin
+// it falls back to Square's own service page.
 
 const fs = require('fs');
 const path = require('path');
@@ -64,11 +66,15 @@ async function load() {
       link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services/${it.id}` : `${CFG.main_booking_url}/services/${it.id}`,
     }; }).filter(Boolean).sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)));
     if (!barbers.length) continue;
-    services.push({ id: it.id, name: d.name, description: d.description || '', price: barbers[0].price,
+    services.push({ id: it.id, name: d.name, description: d.description || '', price: barbers[0].price, twinId: twins.get(d.name) || null,
       min: Math.min(...barbers.map(b => b.minutes)), max: Math.max(...barbers.map(b => b.minutes)),
-      anyLink: CFG.any_widget && twins.get(d.name)
-        ? `https://book.squareup.com/appointments/${CFG.any_widget}/location/${CFG.location_id}/services/${twins.get(d.name)}`
-        : `${CFG.main_booking_url}/services/${it.id}`,
+      // Any available barber: the worker picks whoever is free soonest, at their own length.
+      // Without a worker, the hidden twin (longest length, Square assigns); without a twin, Square's page.
+      anyLink: CFG.any_redirect_base
+        ? `${CFG.any_redirect_base}?service=${it.id}`
+        : CFG.any_widget && twins.get(d.name)
+          ? `https://book.squareup.com/appointments/${CFG.any_widget}/location/${CFG.location_id}/services/${twins.get(d.name)}`
+          : `${CFG.main_booking_url}/services/${it.id}`,
       barbers });
   }
   services.sort((a, b) => (ORDER.indexOf(a.name) + 1 || 99) - (ORDER.indexOf(b.name) + 1 || 99));
@@ -162,5 +168,8 @@ function render(services, builtAt) {
   const builtAt = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.html'), render(services, builtAt));
+  // The any-available worker reads this: widget ids plus real-service → twin map.
+  const twinsOut = Object.fromEntries(services.filter(s => s.twinId).map(s => [s.id, s.twinId]));
+  fs.writeFileSync(path.join(OUT, 'widgets.json'), JSON.stringify({ ...CFG, twins: twinsOut }, null, 2));
   console.log(`built dist/index.html: ${services.length} services, ${rows} barber rows, ${photos} with photos`);
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

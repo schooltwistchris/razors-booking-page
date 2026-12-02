@@ -25,6 +25,26 @@ Square Advanced Widget (Dashboard → Appointments → Online booking → Advanc
 widget). Each widget includes that barber only and the ten real services.
 A barber without a widget falls back to Square's main service page.
 
+## "Any available barber"
+
+Square can only hold one length on a shared option, so a plain "any barber"
+booking would always reserve the longest length. `worker/any-available.js` is a
+Cloudflare Worker that fixes that: when a customer taps "Any available barber"
+the page sends them to the worker, which asks Square which barber is free
+soonest for that service and redirects into that barber's own widget, at that
+barber's own length. Ties are broken at random so the work spreads out.
+
+Setup (once, in the Cloudflare dashboard): Workers & Pages → Create → paste
+`worker/any-available.js` → Settings → Variables: add secret
+`SQUARE_ACCESS_TOKEN` → Deploy. Put the worker's URL in `widgets.json` as
+`any_redirect_base` and rebuild. Leave it empty and the Any buttons fall back to
+the hidden any-barber twin items (longest length, Square assigns).
+
+The worker reads `widgets.json` from the published page, caches Square's answer
+for a minute per service, and never writes to Square.
+
+Local check: `SQUARE_ACCESS_TOKEN=… node worker/test-local.mjs` (after a build).
+
 ## Turning it off
 
 Hand out Square's own link instead of this page. Nothing in Square depends
