@@ -9,7 +9,9 @@
 //
 // Flow on the page: services → barbers for that service (photo, own length,
 // price) → Square, with that barber and service already chosen. "Any available
-// barber" goes to Square's own service page, where that option is listed first.
+// barber" opens the service's hidden twin item inside the any-barber widget,
+// so Square goes Book → times with no option or staff question; if a service
+// has no twin it falls back to Square's own service page.
 
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +23,7 @@ const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'widgets.json'), 'ut
 const OUT = path.join(__dirname, 'dist');
 const LOGO = 'https://seller-brand-assets-f.squarecdn.com/AAZ37SVB39M9Q/d382de84966638f8bb1ef86827cd5886.png?height=250';
 const ANY = 'Any available barber';
+const TWIN = ' · any available barber';   // hidden twin items: one shared option, reached only via the any-barber widget
 const ORDER = ['Haircut', 'Haircut & Express Beard Trim', 'Haircut & Full Service Beard Treatment', 'Haircut & Face Shave',
   'Express Beard Trim', 'Full Service Beard Treatment', 'Traditional Face Shave', 'Head Shave', 'Head Shave & Face Shave',
   'Head Shave & Full Service Beard Treatment'];
@@ -49,9 +52,11 @@ async function load() {
     const r = await square('POST', '/v2/catalog/search-catalog-items', { product_types: ['APPOINTMENTS_SERVICE'], limit: 100, ...(cursor ? { cursor } : {}) });
     items.push(...(r.items || [])); cursor = r.cursor;
   } while (cursor);
+  const twins = new Map(items.filter(it => it.item_data.name.endsWith(TWIN)).map(it => [it.item_data.name.slice(0, -TWIN.length), it.id]));
   const services = [];
   for (const it of items) {
     const d = it.item_data; const vars = d.variations || [];
+    if (d.name.endsWith(TWIN)) continue;
     const per = vars.filter(v => { const x = v.item_variation_data; return x.available_for_booking && x.name !== ANY && / · \d+ min$/.test(x.name) && (x.team_member_ids || []).length === 1; });
     if (!per.length) continue;
     const barbers = per.map(v => { const x = v.item_variation_data; const p = profiles[x.team_member_ids[0]]; if (!p) return null; const w = CFG.widgets[x.team_member_ids[0]]; return {
@@ -61,7 +66,10 @@ async function load() {
     if (!barbers.length) continue;
     services.push({ id: it.id, name: d.name, description: d.description || '', price: barbers[0].price,
       min: Math.min(...barbers.map(b => b.minutes)), max: Math.max(...barbers.map(b => b.minutes)),
-      anyLink: `${CFG.main_booking_url}/services/${it.id}`, barbers });
+      anyLink: CFG.any_widget && twins.get(d.name)
+        ? `https://book.squareup.com/appointments/${CFG.any_widget}/location/${CFG.location_id}/services/${twins.get(d.name)}`
+        : `${CFG.main_booking_url}/services/${it.id}`,
+      barbers });
   }
   services.sort((a, b) => (ORDER.indexOf(a.name) + 1 || 99) - (ORDER.indexOf(b.name) + 1 || 99));
   return services;
