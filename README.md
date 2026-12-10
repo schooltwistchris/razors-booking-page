@@ -26,8 +26,8 @@ Cambridge has its own Square account, so it has its own config,
     SHOP=cambridge SQUARE_ACCESS_TOKEN_CAMBRIDGE=… node build.js   # writes dist/cambridge/index.html
 
 The Action builds it into `/cambridge/` once the repository secret
-`SQUARE_ACCESS_TOKEN_CAMBRIDGE` exists, and skips it until then. Cambridge has
-no "any available barber" path yet, so its page shows barbers only.
+`SQUARE_ACCESS_TOKEN_CAMBRIDGE` exists, and skips it until then. Cambridge's "Any available barber" uses its hidden twin items and any-barber
+widget (longest length, Square assigns); the worker covers Somerville only.
 
 Barber photos come from each barber's Square booking profile. Where there is
 none, `photos` in the shop's config points at a headshot kept in `photos/`
