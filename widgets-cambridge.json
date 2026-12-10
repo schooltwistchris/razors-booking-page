@@ -1,5 +1,5 @@
 {
-  "_comment": "Cambridge (389 Cambridge St), its own Square account. Built with SHOP=cambridge into dist/cambridge/. Token comes from SQUARE_ACCESS_TOKEN_CAMBRIDGE. 'widgets' = one Square Advanced Widget per barber (that barber + the 10 real services). include_unbookable: the barbers are switched off for Square's own online booking during testing, so read every booking profile. No any-barber path yet (no twins, widget or worker), so the page shows no Any button.",
+  "_comment": "Cambridge (389 Cambridge St), its own Square account. Built with SHOP=cambridge into dist/cambridge/. Token comes from SQUARE_ACCESS_TOKEN_CAMBRIDGE. 'widgets' = one Square Advanced Widget per barber (that barber + the 10 real services). include_unbookable: the barbers are switched off for Square's own online booking during testing, so read every booking profile. No any-barber path yet (no twins, widget or worker), so the page shows no Any button. 'photos' = team member id -> headshot in this repo (from Booker), used when the barber has no Square profile photo.",
   "location_id": "LB598W4TGE5G7",
   "token_env": "SQUARE_ACCESS_TOKEN_CAMBRIDGE",
   "out_dir": "cambridge",
@@ -10,5 +10,11 @@
     "TMZEBSQ4sD-MOgq4": "dhtpnx8qzgpu8f",
     "TMTzCm7L492hs2kZ": "yprc7nmvvbg8tn",
     "TMM7YYrZvQBB4dHb": "tzkjkeq6uoyg1o"
+  },
+  "photos": {
+    "TMcADYd7YLa-izbI": "photos/cambridge/eddie-ocasio.jpg",
+    "TMZEBSQ4sD-MOgq4": "photos/cambridge/joe-berriola.jpg",
+    "TMTzCm7L492hs2kZ": "photos/cambridge/smitty-joe-smith.jpg",
+    "TMM7YYrZvQBB4dHb": "photos/cambridge/pete-ricci.jpg"
   }
 }

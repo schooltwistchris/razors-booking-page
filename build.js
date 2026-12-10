@@ -69,7 +69,9 @@ async function load() {
     const per = vars.filter(v => { const x = v.item_variation_data; return x.available_for_booking && x.name !== ANY && / · \d+ min$/.test(x.name) && (x.team_member_ids || []).length === 1; });
     if (!per.length) continue;
     const barbers = per.map(v => { const x = v.item_variation_data; const p = profiles[x.team_member_ids[0]]; if (!p) return null; const w = CFG.widgets[x.team_member_ids[0]]; return {
-      name: p.display_name, minutes: Math.round(x.service_duration / 60000), price: x.price_money.amount / 100, photo: p.profile_image_url || null,
+      name: p.display_name, minutes: Math.round(x.service_duration / 60000), price: x.price_money.amount / 100,
+      // Square profile photo first; else a photo kept in this repo (config 'photos', copied next to the page).
+      photo: p.profile_image_url || (CFG.photos && CFG.photos[x.team_member_ids[0]] ? `photos/${path.basename(CFG.photos[x.team_member_ids[0]])}` : null),
       link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services/${it.id}` : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,
     }; }).filter(b => b && b.link).sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)));
     if (!barbers.length) continue;
@@ -174,6 +176,10 @@ function render(services, builtAt) {
   const photos = services.reduce((n, s) => n + s.barbers.filter(b => b.photo).length, 0);
   const builtAt = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
   fs.mkdirSync(OUT, { recursive: true });
+  if (CFG.photos) {
+    fs.mkdirSync(path.join(OUT, 'photos'), { recursive: true });
+    for (const f of Object.values(CFG.photos)) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, 'photos', path.basename(f)));
+  }
   fs.writeFileSync(path.join(OUT, 'index.html'), render(services, builtAt));
   // The any-available worker reads this: widget ids plus real-service → twin map.
   const twinsOut = Object.fromEntries(services.filter(s => s.twinId).map(s => [s.id, s.twinId]));

@@ -29,6 +29,10 @@ The Action builds it into `/cambridge/` once the repository secret
 `SQUARE_ACCESS_TOKEN_CAMBRIDGE` exists, and skips it until then. Cambridge has
 no "any available barber" path yet, so its page shows barbers only.
 
+Barber photos come from each barber's Square booking profile. Where there is
+none, `photos` in the shop's config points at a headshot kept in `photos/`
+(Cambridge's four come from Booker); the build copies it next to the page.
+
 ## Widgets
 
 `widgets.json` maps each barber's Square team member id to the id of their
