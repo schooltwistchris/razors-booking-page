@@ -1,0 +1,14 @@
+{
+  "_comment": "Cambridge (389 Cambridge St), its own Square account. Built with SHOP=cambridge into dist/cambridge/. Token comes from SQUARE_ACCESS_TOKEN_CAMBRIDGE. 'widgets' = one Square Advanced Widget per barber (that barber + the 10 real services). include_unbookable: the barbers are switched off for Square's own online booking during testing, so read every booking profile. No any-barber path yet (no twins, widget or worker), so the page shows no Any button.",
+  "location_id": "LB598W4TGE5G7",
+  "token_env": "SQUARE_ACCESS_TOKEN_CAMBRIDGE",
+  "out_dir": "cambridge",
+  "address": "389 Cambridge St, Cambridge",
+  "include_unbookable": true,
+  "widgets": {
+    "TMcADYd7YLa-izbI": "2akkul6qax03yh",
+    "TMZEBSQ4sD-MOgq4": "dhtpnx8qzgpu8f",
+    "TMTzCm7L492hs2kZ": "yprc7nmvvbg8tn",
+    "TMM7YYrZvQBB4dHb": "tzkjkeq6uoyg1o"
+  }
+}

@@ -19,6 +19,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Job-level so the Cambridge step's `if` can see whether the secret exists.
+      SQUARE_ACCESS_TOKEN_CAMBRIDGE: ${{ secrets.SQUARE_ACCESS_TOKEN_CAMBRIDGE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +31,9 @@ jobs:
         env:
           SQUARE_ACCESS_TOKEN: ${{ secrets.SQUARE_ACCESS_TOKEN }}
         run: node build.js
+      - name: Build Cambridge page (skipped until its secret is set)
+        if: env.SQUARE_ACCESS_TOKEN_CAMBRIDGE != ''
+        run: SHOP=cambridge node build.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

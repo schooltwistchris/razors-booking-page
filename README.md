@@ -18,6 +18,17 @@ drift from the catalog for more than a day.
 Needs a production Square access token with read access to the catalog and
 bookings (the shop's personal access token works). No dependencies.
 
+## Cambridge
+
+Cambridge has its own Square account, so it has its own config,
+`widgets-cambridge.json`, and its own token:
+
+    SHOP=cambridge SQUARE_ACCESS_TOKEN_CAMBRIDGE=… node build.js   # writes dist/cambridge/index.html
+
+The Action builds it into `/cambridge/` once the repository secret
+`SQUARE_ACCESS_TOKEN_CAMBRIDGE` exists, and skips it until then. Cambridge has
+no "any available barber" path yet, so its page shows barbers only.
+
 ## Widgets
 
 `widgets.json` maps each barber's Square team member id to the id of their

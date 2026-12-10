@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Builds the Razors barber-first booking page (static HTML) from LIVE Square data.
 //
-//   SQUARE_ACCESS_TOKEN=… node build.js            → writes dist/index.html
+//   SQUARE_ACCESS_TOKEN=… node build.js            → writes dist/index.html (Somerville)
+//   SHOP=cambridge SQUARE_ACCESS_TOKEN_CAMBRIDGE=… node build.js
+//                                                  → writes dist/cambridge/index.html
+//
+// SHOP picks the config file: widgets.json (default) or widgets-<shop>.json.
 //
 // Reads, read-only: the appointment catalog (per-barber variations), the team
 // member booking profiles (display names, photos) and widgets.json (one Square
@@ -19,11 +23,14 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const TOKEN = process.env.SQUARE_ACCESS_TOKEN;
-if (!TOKEN) { console.error('SQUARE_ACCESS_TOKEN is not set'); process.exit(2); }
-const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'widgets.json'), 'utf8'));
-const OUT = path.join(__dirname, 'dist');
-const LOGO = 'https://seller-brand-assets-f.squarecdn.com/AAZ37SVB39M9Q/d382de84966638f8bb1ef86827cd5886.png?height=250';
+const SHOP = process.env.SHOP || '';
+const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, SHOP ? `widgets-${SHOP}.json` : 'widgets.json'), 'utf8'));
+const TOKEN_ENV = CFG.token_env || 'SQUARE_ACCESS_TOKEN';
+const TOKEN = process.env[TOKEN_ENV];
+if (!TOKEN) { console.error(`${TOKEN_ENV} is not set`); process.exit(2); }
+const OUT = path.join(__dirname, 'dist', CFG.out_dir || '');
+const LOGO = CFG.logo || 'https://seller-brand-assets-f.squarecdn.com/AAZ37SVB39M9Q/d382de84966638f8bb1ef86827cd5886.png?height=250';
+const ADDRESS = CFG.address || '308 Highland Ave, Somerville';
 const ANY = 'Any available barber';
 const TWIN = ' · any available barber';   // hidden twin items: one shared option, reached only via the any-barber widget
 const ORDER = ['Haircut', 'Haircut & Express Beard Trim', 'Haircut & Full Service Beard Treatment', 'Haircut & Face Shave',
@@ -48,7 +55,7 @@ const lengthOf = s => s.min === s.max ? `${s.min} min` : `${s.min}–${s.max} mi
 
 async function load() {
   const profiles = {};
-  for (const p of (await square('GET', '/v2/bookings/team-member-booking-profiles?limit=50&bookable_only=true')).team_member_booking_profiles || []) profiles[p.team_member_id] = p;
+  for (const p of (await square('GET', `/v2/bookings/team-member-booking-profiles?limit=50${CFG.include_unbookable ? '' : '&bookable_only=true'}`)).team_member_booking_profiles || []) profiles[p.team_member_id] = p;
   const items = []; let cursor;
   do {
     const r = await square('POST', '/v2/catalog/search-catalog-items', { product_types: ['APPOINTMENTS_SERVICE'], limit: 100, ...(cursor ? { cursor } : {}) });
@@ -63,8 +70,8 @@ async function load() {
     if (!per.length) continue;
     const barbers = per.map(v => { const x = v.item_variation_data; const p = profiles[x.team_member_ids[0]]; if (!p) return null; const w = CFG.widgets[x.team_member_ids[0]]; return {
       name: p.display_name, minutes: Math.round(x.service_duration / 60000), price: x.price_money.amount / 100, photo: p.profile_image_url || null,
-      link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services/${it.id}` : `${CFG.main_booking_url}/services/${it.id}`,
-    }; }).filter(Boolean).sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)));
+      link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services/${it.id}` : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,
+    }; }).filter(b => b && b.link).sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)));
     if (!barbers.length) continue;
     services.push({ id: it.id, name: d.name, description: d.description || '', price: barbers[0].price, twinId: twins.get(d.name) || null,
       min: Math.min(...barbers.map(b => b.minutes)), max: Math.max(...barbers.map(b => b.minutes)),
@@ -74,7 +81,7 @@ async function load() {
         ? `${CFG.any_redirect_base}?service=${it.id}`
         : CFG.any_widget && twins.get(d.name)
           ? `https://book.squareup.com/appointments/${CFG.any_widget}/location/${CFG.location_id}/services/${twins.get(d.name)}`
-          : `${CFG.main_booking_url}/services/${it.id}`,
+          : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,   // null = no Any button
       barbers });
   }
   services.sort((a, b) => (ORDER.indexOf(a.name) + 1 || 99) - (ORDER.indexOf(b.name) + 1 || 99));
@@ -93,8 +100,8 @@ function render(services, builtAt) {
       <button class="back" data-back>‹ All services</button>
       <h2>${esc(s.name)}</h2>
       <p class="p-meta">$${s.price.toFixed(0)} · ${lengthOf(s)}</p>
-      <a class="any" href="${esc(s.anyLink)}">Any available barber</a>
-      <p class="hint">Or pick who you'd like</p>
+      ${s.anyLink ? `<a class="any" href="${esc(s.anyLink)}">Any available barber</a>
+      <p class="hint">Or pick who you'd like</p>` : `<p class="hint">Pick who you'd like</p>`}
       <div class="grid">${s.barbers.map(b => `
         <a class="barber" href="${esc(b.link)}">
           ${b.photo ? `<img class="ph" src="${esc(b.photo)}" alt="" loading="lazy">` : `<span class="ph ph-txt">${esc(initials(b.name))}</span>`}
@@ -141,7 +148,7 @@ function render(services, builtAt) {
 </head>
 <body>
 <div class="wrap">
-  <header><img src="${LOGO}" alt=""><div class="t"><b>Razors Barbershop</b>308 Highland Ave, Somerville</div></header>
+  <header><img src="${LOGO}" alt=""><div class="t"><b>Razors Barbershop</b>${esc(ADDRESS)}</div></header>
   <section id="home">
     <h1>What are you in for?</h1>${svc}
   </section>${panels}
@@ -171,5 +178,5 @@ function render(services, builtAt) {
   // The any-available worker reads this: widget ids plus real-service → twin map.
   const twinsOut = Object.fromEntries(services.filter(s => s.twinId).map(s => [s.id, s.twinId]));
   fs.writeFileSync(path.join(OUT, 'widgets.json'), JSON.stringify({ ...CFG, twins: twinsOut }, null, 2));
-  console.log(`built dist/index.html: ${services.length} services, ${rows} barber rows, ${photos} with photos`);
+  console.log(`built ${path.relative(__dirname, path.join(OUT, 'index.html'))}: ${services.length} services, ${rows} barber rows, ${photos} with photos`);
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });
