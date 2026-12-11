@@ -1,7 +1,9 @@
 // "Any available barber" → the barber with the soonest opening, at THEIR length.
 //
 // Cloudflare Worker (free tier). One route:
-//   GET /?service=<Square item id>      → 302 to that barber's Square widget page for the service
+//   GET /?service=<Square item id>               → Somerville
+//   GET /?service=<Square item id>&shop=cambridge → Cambridge (its own Square account)
+//   → 302 to that barber's Square widget page for the service
 //
 // How: load the catalog (per-barber options for the service) and the widget map
 // published next to the booking page, ask Square for each barber's next opening,
@@ -10,8 +12,11 @@
 // is missing, to Square's own service page.
 //
 // Secrets / vars (Worker settings → Variables):
-//   SQUARE_ACCESS_TOKEN   secret, the shop's production token (read-only use here)
+//   SQUARE_ACCESS_TOKEN             secret, Somerville's production token (read-only use here)
+//   SQUARE_ACCESS_TOKEN_CAMBRIDGE   secret, Cambridge's production token; without it Cambridge
+//                                   taps go straight to the any-barber twin (longest length)
 //   WIDGETS_URL           optional, default https://schooltwistchris.github.io/razors-booking-page/widgets.json
+//                         (a shop's map is read from <shop>/widgets.json next to it)
 //
 // Nothing is written to Square. Square answers are cached for 60 s per service so
 // a burst of taps does not become a burst of API calls.
@@ -27,14 +32,18 @@ export default {
     const url = new URL(request.url);
     const service = url.searchParams.get('service');
     if (!service || !/^[A-Z0-9]{10,40}$/.test(service)) return new Response('missing or bad ?service=', { status: 400 });
-    if (!env.SQUARE_ACCESS_TOKEN) return new Response('worker not configured', { status: 500 });
+    const shop = url.searchParams.get('shop') || '';
+    if (shop && !/^[a-z]{2,20}$/.test(shop)) return new Response('bad ?shop=', { status: 400 });
+    env = shopEnv(env, shop);
 
     const cache = caches.default;
-    const cacheKey = new Request(`${url.origin}/_any/${service}`);
+    const cacheKey = new Request(`${url.origin}/_any/${shop || 'main'}/${service}`);
     const hit = await cache.match(cacheKey);
     if (hit) return Response.redirect(await hit.text(), 302);
 
-    const target = await pick(service, env).catch(e => { console.log('any-available error', e.message); return null; });
+    const target = env.SQUARE_ACCESS_TOKEN
+      ? await pick(service, env).catch(e => { console.log('any-available error', e.message); return null; })
+      : null;   // no token for this shop: use the twin fallback
     const dest = target || fallback(service, await widgets(env).catch(() => null));
     ctx.waitUntil(cache.put(cacheKey, new Response(dest, { headers: { 'Cache-Control': `max-age=${CACHE_SECONDS}` } })));
     return Response.redirect(dest, 302);
@@ -72,11 +81,18 @@ async function pick(itemId, env) {
   return `https://book.squareup.com/appointments/${cfg.widgets[best.tm]}/location/${cfg.location_id}/services/${itemId}`;
 }
 
+// Per-shop token and widget map. Somerville (no shop) keeps the original names.
+function shopEnv(env, shop) {
+  if (!shop) return env;
+  const base = (env.WIDGETS_URL || 'https://schooltwistchris.github.io/razors-booking-page/widgets.json').replace(/widgets\.json$/, '');
+  return { ...env, SQUARE_ACCESS_TOKEN: env[`SQUARE_ACCESS_TOKEN_${shop.toUpperCase()}`], WIDGETS_URL: `${base}${shop}/widgets.json`, WIDGETS_JSON: env[`WIDGETS_JSON_${shop.toUpperCase()}`] };
+}
+
 function fallback(itemId, cfg) {
   if (!cfg) return 'https://book.squareup.com';
   const twin = cfg.twins?.[itemId];
   if (twin && cfg.any_widget) return `https://book.squareup.com/appointments/${cfg.any_widget}/location/${cfg.location_id}/services/${twin}`;
-  return `${cfg.main_booking_url}/services/${itemId}`;
+  return cfg.main_booking_url ? `${cfg.main_booking_url}/services/${itemId}` : 'https://book.squareup.com';
 }
 
 async function widgets(env) {
@@ -86,7 +102,7 @@ async function widgets(env) {
   return r.json();
 }
 
-export { pick, fallback };
+export { pick, fallback, shopEnv };
 
 async function square(env, method, path, body) {
   const r = await fetch(SQUARE + path, {

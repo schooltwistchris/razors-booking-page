@@ -55,6 +55,11 @@ Setup (once, in the Cloudflare dashboard): Workers & Pages → Create → paste
 `any_redirect_base` and rebuild. Leave it empty and the Any buttons fall back to
 the hidden any-barber twin items (longest length, Square assigns).
 
+Cambridge: add a second secret `SQUARE_ACCESS_TOKEN_CAMBRIDGE` and set
+`any_redirect_base` in `widgets-cambridge.json`; the page then calls the worker
+with `&shop=cambridge`. Without that secret the worker sends Cambridge taps to
+the twin.
+
 The worker reads `widgets.json` from the published page, caches Square's answer
 for a minute per service, and never writes to Square.
 

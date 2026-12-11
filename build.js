@@ -80,7 +80,7 @@ async function load() {
       // Any available barber: the worker picks whoever is free soonest, at their own length.
       // Without a worker, the hidden twin (longest length, Square assigns); without a twin, Square's page.
       anyLink: CFG.any_redirect_base
-        ? `${CFG.any_redirect_base}?service=${it.id}`
+        ? `${CFG.any_redirect_base}?service=${it.id}${SHOP ? `&shop=${SHOP}` : ''}`
         : CFG.any_widget && twins.get(d.name)
           ? `https://book.squareup.com/appointments/${CFG.any_widget}/location/${CFG.location_id}/services/${twins.get(d.name)}`
           : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,   // null = no Any button
