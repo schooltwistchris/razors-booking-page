@@ -3,7 +3,7 @@
 // Cloudflare Worker (free tier). One route:
 //   GET /?service=<Square item id>               → Somerville
 //   GET /?service=<Square item id>&shop=cambridge → Cambridge (its own Square account)
-//   → 302 to that barber's Square widget page for the service
+//   → 302 to that barber's Square schedule, with the service already chosen
 //
 // How: load the catalog (per-barber options for the service) and the widget map
 // published next to the booking page, ask Square for each barber's next opening,
@@ -70,7 +70,7 @@ async function pick(itemId, env) {
       } },
     }).catch(() => ({}));
     const first = (r.availabilities || []).map(a => a.start_at).sort()[0];
-    return first ? { tm, first } : null;
+    return first ? { tm, first, variation: v.id } : null;
   }));
   const ranked = results.filter(Boolean).sort((a, b) => a.first.localeCompare(b.first));
   if (!ranked.length) return null;
@@ -78,7 +78,11 @@ async function pick(itemId, env) {
   // the work instead of always landing on the first name alphabetically.
   const tied = ranked.filter(r => r.first === ranked[0].first);
   const best = tied[Math.floor(Math.random() * tied.length)];
-  return `https://book.squareup.com/appointments/${cfg.widgets[best.tm]}/location/${cfg.location_id}/services/${itemId}`;
+  // Lands on Square's schedule with that barber and their own variation already chosen (skips Square's
+  // service page). 'rebooking' is Square's own rebook-link option, not a documented one: if Square drops
+  // it, the link opens that barber's service list instead.
+  const chosen = encodeURIComponent(JSON.stringify([{ variation_token: best.variation, employee_token: best.tm }]));
+  return `https://book.squareup.com/appointments/${cfg.widgets[best.tm]}/location/${cfg.location_id}/services?rebooking=${chosen}`;
 }
 
 // Per-shop token and widget map. Somerville (no shop) keeps the original names.
