@@ -72,7 +72,10 @@ async function load() {
       name: p.display_name, minutes: Math.round(x.service_duration / 60000), price: x.price_money.amount / 100,
       // Square profile photo first; else a photo kept in this repo (config 'photos', copied next to the page).
       photo: p.profile_image_url || (CFG.photos && CFG.photos[x.team_member_ids[0]] ? `photos/${path.basename(CFG.photos[x.team_member_ids[0]])}` : null),
-      link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services/${it.id}` : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,
+      // Lands on Square's schedule with this barber and their own variation already chosen (skips Square's
+      // service page). 'rebooking' is Square's own rebook-link option, not a documented one: if Square drops
+      // it, the link opens this barber's service list instead.
+      link: w ? `https://book.squareup.com/appointments/${w}/location/${CFG.location_id}/services?rebooking=${encodeURIComponent(JSON.stringify([{ variation_token: v.id, employee_token: x.team_member_ids[0] }]))}` : CFG.main_booking_url ? `${CFG.main_booking_url}/services/${it.id}` : null,
     }; }).filter(b => b && b.link).sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)));
     if (!barbers.length) continue;
     services.push({ id: it.id, name: d.name, description: d.description || '', price: barbers[0].price, twinId: twins.get(d.name) || null,
